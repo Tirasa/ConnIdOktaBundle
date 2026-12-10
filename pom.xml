@@ -68,7 +68,7 @@
 
     <spring-boot.version>4.1.2</spring-boot.version>
     
-    <cxf.version>4.2.4</cxf.version>
+    <cxf.version>4.2.5</cxf.version>
 
     <targetJdk>21</targetJdk>
     <rootpom.basedir>${basedir}</rootpom.basedir>
