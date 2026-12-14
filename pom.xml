@@ -63,7 +63,7 @@
   </ciManagement>
 
   <properties>
-    <connid.version>1.7.0.0</connid.version>
+    <connid.version>1.7.1.0</connid.version>
     <okta.version>25.0.6</okta.version>
 
     <spring-boot.version>4.1.2</spring-boot.version>
