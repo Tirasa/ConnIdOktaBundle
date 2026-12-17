@@ -145,10 +145,20 @@ public class OktaConnector implements Connector, PoolableConnector,
 
     public static final String WORK_FACTOR = "workFactor";
 
-    private static final Set<String> NOT_FOR_PROFILE = CollectionUtil.newReadOnlySet(
-            Name.NAME, OperationalAttributes.ENABLE_NAME, OperationalAttributes.PASSWORD_NAME,
+    private static final Set<String> OAUTH2_SCOPES = Set.of(
+            "okta.schemas.read",
+            "okta.users.manage",
+            "okta.groups.manage",
+            "okta.apps.manage",
+            "okta.logs.read");
+
+    private static final Set<String> NOT_FOR_PROFILE = Set.of(
+            Name.NAME,
+            OperationalAttributes.ENABLE_NAME,
+            OperationalAttributes.PASSWORD_NAME,
             OktaAttribute.ID, OktaAttribute.STATUS,
-            OktaAttribute.OKTA_SECURITY_QUESTION, OktaAttribute.OKTA_SECURITY_ANSWER,
+            OktaAttribute.OKTA_SECURITY_QUESTION,
+            OktaAttribute.OKTA_SECURITY_ANSWER,
             OktaAttribute.OKTA_GROUPS);
 
     private OktaConfiguration configuration;
@@ -224,8 +234,7 @@ public class OktaConnector implements Connector, PoolableConnector,
                 if (this.configuration.getClientId() != null && this.configuration.getPrivateKeyPEM() != null) {
                     builder.setAuthorizationMode(AuthorizationMode.PRIVATE_KEY)
                             .setClientId(this.configuration.getClientId())
-                            .setScopes(new HashSet<>(Arrays.asList("okta.schemas.read", "okta.users.manage",
-                                    "okta.groups.manage", "okta.apps.manage", "okta.logs.read")))
+                            .setScopes(OAUTH2_SCOPES)
                             .setPrivateKey(this.configuration.getPrivateKeyPEM());
                 } else {
                     builder.setClientCredentials(new TokenClientCredentials(this.configuration.getOktaApiToken()));
@@ -254,75 +263,70 @@ public class OktaConnector implements Connector, PoolableConnector,
     }
 
     private static void fillUserProfile(
-            final UserBuilder userBuilder,
+            final UserBuilder builder,
             final AttributesAccessor accessor,
             final ObjectClassInfo objectClassInfo) {
 
         accessor.listAttributeNames().stream().
                 filter(attrName -> !NOT_FOR_PROFILE.contains(attrName)).
                 forEach(attrName -> objectClassInfo.getAttributeInfo().stream().
-                filter(attr -> attr.getName().equals(attrName)).findFirst().
-                ifPresent(attributeInfo -> {
+                        filter(attr -> attr.getName().equals(attrName)).findFirst().
+                        ifPresent(attributeInfo -> {
 
-                    if (OktaAttribute.BASIC_PROFILE_ATTRIBUTES.contains(attributeInfo.getName())) {
-                        switch (attributeInfo.getName()) {
-                            case OktaAttribute.FIRSTNAME:
-                                userBuilder.setFirstName(AttributeUtil.getStringValue(accessor.find(attrName)));
-                                break;
+                            if (OktaAttribute.BASIC_PROFILE_ATTRIBUTES.contains(attributeInfo.getName())) {
+                                switch (attributeInfo.getName()) {
+                                    case OktaAttribute.FIRSTNAME ->
+                                        builder.setFirstName(AttributeUtil.getStringValue(accessor.find(attrName)));
 
-                            case OktaAttribute.LASTNAME:
-                                userBuilder.setLastName(AttributeUtil.getStringValue(accessor.find(attrName)));
-                                break;
+                                    case OktaAttribute.LASTNAME ->
+                                        builder.setLastName(AttributeUtil.getStringValue(accessor.find(attrName)));
 
-                            case OktaAttribute.EMAIL:
-                                userBuilder.setEmail(AttributeUtil.getStringValue(accessor.find(attrName)));
-                                break;
+                                    case OktaAttribute.EMAIL ->
+                                        builder.setEmail(AttributeUtil.getStringValue(accessor.find(attrName)));
 
-                            case OktaAttribute.LOGIN:
-                                userBuilder.setLogin(AttributeUtil.getStringValue(accessor.find(attrName)));
-                                break;
+                                    case OktaAttribute.LOGIN ->
+                                        builder.setLogin(AttributeUtil.getStringValue(accessor.find(attrName)));
 
-                            case OktaAttribute.MOBILEPHONE:
-                                userBuilder.setMobilePhone(AttributeUtil.getStringValue(accessor.find(attrName)));
-                                break;
+                                    case OktaAttribute.MOBILEPHONE ->
+                                        builder.setMobilePhone(AttributeUtil.getStringValue(accessor.find(attrName)));
 
-                            case OktaAttribute.SECOND_EMAIL:
-                                userBuilder.setSecondEmail(AttributeUtil.getStringValue(accessor.find(attrName)));
-                                break;
+                                    case OktaAttribute.SECOND_EMAIL ->
+                                        builder.setSecondEmail(AttributeUtil.getStringValue(accessor.find(attrName)));
 
-                            default:
-                        }
-                    } else {
-                        if (Boolean.class.isInstance(attributeInfo.getType())) {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getBooleanValue(accessor.find(attrName)));
-                        } else if (Integer.class.isInstance(attributeInfo.getType())) {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getIntegerValue(accessor.find(attrName)));
-                        } else if (Long.class.isInstance(attributeInfo.getType())) {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getLongValue(accessor.find(attrName)));
-                        } else if (Float.class.isInstance(attributeInfo.getType())) {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getFloatValue(accessor.find(attrName)));
-                        } else if (Double.class.isInstance(attributeInfo.getType())) {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getDoubleValue(accessor.find(attrName)));
-                        } else if (Date.class.isInstance(attributeInfo.getType())) {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getDateValue(accessor.find(attrName)));
-                        } else if (Byte[].class.isInstance(attributeInfo.getType())) {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getByteArrayValue(accessor.find(attrName)));
-                        } else if (String.class.isInstance(attributeInfo.getType())) {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getStringValue(accessor.find(attrName)));
-                        } else {
-                            userBuilder.setCustomProfileProperty(attrName,
-                                    AttributeUtil.getSingleValue(accessor.find(attrName)));
-                        }
-                    }
-                }));
+                                    default -> {
+                                    }
+                                }
+                            } else {
+                                if (Boolean.class.isInstance(attributeInfo.getType())) {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getBooleanValue(accessor.find(attrName)));
+                                } else if (Integer.class.isInstance(attributeInfo.getType())) {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getIntegerValue(accessor.find(attrName)));
+                                } else if (Long.class.isInstance(attributeInfo.getType())) {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getLongValue(accessor.find(attrName)));
+                                } else if (Float.class.isInstance(attributeInfo.getType())) {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getFloatValue(accessor.find(attrName)));
+                                } else if (Double.class.isInstance(attributeInfo.getType())) {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getDoubleValue(accessor.find(attrName)));
+                                } else if (Date.class.isInstance(attributeInfo.getType())) {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getDateValue(accessor.find(attrName)));
+                                } else if (Byte[].class.isInstance(attributeInfo.getType())) {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getByteArrayValue(accessor.find(attrName)));
+                                } else if (String.class.isInstance(attributeInfo.getType())) {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getStringValue(accessor.find(attrName)));
+                                } else {
+                                    builder.setCustomProfileProperty(attrName,
+                                            AttributeUtil.getSingleValue(accessor.find(attrName)));
+                                }
+                            }
+                        }));
     }
 
     @Override
@@ -360,29 +364,17 @@ public class OktaConnector implements Connector, PoolableConnector,
                         String salt = accessor.findString(SALT);
                         String saltOrder = accessor.findString(SALT_ORDER);
                         switch (CipherAlgorithm.valueOfLabel(passwordHashAlgorithm)) {
-                            case SHA:
-                            case SHA1:
-                            case SSHA:
-                            case SSHA1:
+                            case SHA, SHA1, SSHA, SSHA1 ->
                                 userBuilder.setSha1PasswordHash(passwordValue, salt, saltOrder);
-                                break;
-
-                            case SHA256:
-                            case SSHA256:
+                            case SHA256, SSHA256 ->
                                 userBuilder.setSha256PasswordHash(passwordValue, salt, saltOrder);
-                                break;
-
-                            case SHA512:
-                            case SSHA512:
+                            case SHA512, SSHA512 ->
                                 userBuilder.setSha512PasswordHash(passwordValue, salt, saltOrder);
-                                break;
-
-                            case BCRYPT:
+                            case BCRYPT ->
                                 userBuilder.setBcryptPasswordHash(
                                         passwordValue, salt, accessor.findInteger(WORK_FACTOR));
-                                break;
 
-                            default:
+                            default ->
                                 OktaUtils.handleGeneralError(
                                         "Hash Algorithm not supported : " + passwordHashAlgorithm);
                         }
@@ -474,49 +466,44 @@ public class OktaConnector implements Connector, PoolableConnector,
         replaceAttributes.stream().
                 filter(attribute -> !NOT_FOR_PROFILE.contains(attribute.getName())).
                 forEach(attr -> objectClassInfo.getAttributeInfo().stream().
-                filter(attrInfo -> attrInfo.getName().equals(attr.getName())).findFirst().
-                ifPresent(attrInfo -> {
+                        filter(attrInfo -> attrInfo.getName().equals(attr.getName())).findFirst().
+                        ifPresent(attrInfo -> {
 
-                    if (OktaAttribute.BASIC_PROFILE_ATTRIBUTES.contains(attr.getName())) {
-                        String value = CollectionUtil.isEmpty(attr.getValue())
-                                ? null
-                                : AttributeUtil.getStringValue(attr);
+                            if (OktaAttribute.BASIC_PROFILE_ATTRIBUTES.contains(attr.getName())) {
+                                String value = CollectionUtil.isEmpty(attr.getValue())
+                                        ? null
+                                        : AttributeUtil.getStringValue(attr);
 
-                        switch (attrInfo.getName()) {
-                            case OktaAttribute.FIRSTNAME:
-                                userProfile.setFirstName(value);
-                                break;
+                                switch (attrInfo.getName()) {
+                                    case OktaAttribute.FIRSTNAME ->
+                                        userProfile.setFirstName(value);
 
-                            case OktaAttribute.LASTNAME:
-                                userProfile.setLastName(value);
-                                break;
+                                    case OktaAttribute.LASTNAME ->
+                                        userProfile.setLastName(value);
 
-                            case OktaAttribute.EMAIL:
-                                userProfile.setEmail(value);
-                                break;
+                                    case OktaAttribute.EMAIL ->
+                                        userProfile.setEmail(value);
 
-                            case OktaAttribute.LOGIN:
-                                userProfile.setLogin(value);
-                                break;
+                                    case OktaAttribute.LOGIN ->
+                                        userProfile.setLogin(value);
 
-                            case OktaAttribute.MOBILEPHONE:
-                                userProfile.setMobilePhone(value);
-                                break;
+                                    case OktaAttribute.MOBILEPHONE ->
+                                        userProfile.setMobilePhone(value);
 
-                            case OktaAttribute.SECOND_EMAIL:
-                                userProfile.setSecondEmail(value);
-                                break;
+                                    case OktaAttribute.SECOND_EMAIL ->
+                                        userProfile.setSecondEmail(value);
 
-                            default:
-                        }
-                    } else {
-                        userProfile.getAdditionalProperties().put(
-                                attr.getName(),
-                                CollectionUtil.isEmpty(attr.getValue())
-                                ? null
-                                : AttributeUtil.getSingleValue(attr));
-                    }
-                }));
+                                    default -> {
+                                    }
+                                }
+                            } else {
+                                userProfile.getAdditionalProperties().put(
+                                        attr.getName(),
+                                        CollectionUtil.isEmpty(attr.getValue())
+                                        ? null
+                                        : AttributeUtil.getSingleValue(attr));
+                            }
+                        }));
     }
 
     private void updateUserStatus(final User user, final Attribute status) {
@@ -524,7 +511,7 @@ public class OktaConnector implements Connector, PoolableConnector,
             LOG.warn("{0} attribute value not correct, can't handle User status update",
                     OperationalAttributes.ENABLE_NAME);
         } else {
-            boolean enabled = (boolean) status.getValue().get(0);
+            boolean enabled = (boolean) status.getValue().getFirst();
 
             if (user.getStatus() == UserStatus.ACTIVE && !enabled) {
                 userLifecycleApi.suspendUser(user.getId());
@@ -787,23 +774,23 @@ public class OktaConnector implements Connector, PoolableConnector,
                 try {
                     if (OktaEventType.getDeleteEventType().contains(item.getEventType())) {
                         connObj = fromLogEvent(
-                                item.getTarget().get(0).getId(),
+                                item.getTarget().getFirst().getId(),
                                 item.getPublished().toInstant().toEpochMilli(),
                                 objectClass);
                     } else {
                         try {
                             if (ObjectClass.ACCOUNT.equals(objectClass)) {
-                                User user = userApi.getUser(item.getTarget().get(0).getId(), null, null);
+                                User user = userApi.getUser(item.getTarget().getFirst().getId(), null, null);
                                 connObj = fromUser(user, attributesToGet);
                             } else if (ObjectClass.GROUP.equals(objectClass)) {
-                                Group group = groupApi.getGroup(item.getTarget().get(0).getId());
+                                Group group = groupApi.getGroup(item.getTarget().getFirst().getId());
                                 connObj = fromGroup(group, attributesToGet);
                             } else {
-                                Application app = appApi.getApplication(item.getTarget().get(0).getId(), null);
+                                Application app = appApi.getApplication(item.getTarget().getFirst().getId(), null);
                                 connObj = fromApplication(app, attributesToGet);
                             }
                         } catch (Exception ex) {
-                            LOG.info("{0} not found", item.getTarget().get(0).getId());
+                            LOG.info("{0} not found", item.getTarget().getFirst().getId());
                         }
                     }
 
@@ -920,9 +907,8 @@ public class OktaConnector implements Connector, PoolableConnector,
                 }
             } while (pageSize == null && nextUrl != null && continueSearch);
 
-            if (handler instanceof SearchResultsHandler) {
-                ((SearchResultsHandler) handler).handleResult(
-                        new SearchResult(pageSize == null ? null : afterCookie, -1));
+            if (handler instanceof SearchResultsHandler searchResultsHandler) {
+                searchResultsHandler.handleResult(new SearchResult(pageSize == null ? null : afterCookie, -1));
             }
         }
     }
@@ -997,7 +983,8 @@ public class OktaConnector implements Connector, PoolableConnector,
                     f -> userApi.listUsers(null, null, f, null,
                             options.getPagedResultsCookie(), options.getPageSize(), null, null, null, null),
                     f -> userApi.listUsers(null, null, f, null, null, null, null, null, null, null),
-                    "/api/v1/users", new TypeReference<List<User>>() { },
+                    "/api/v1/users", new TypeReference<List<User>>() {
+            },
                     user -> fromUser(user, attributesToGet),
                     userGetSingleton -> fromUser(userGetSingleton, attributesToGet));
         } else if (APPLICATION.equals(objectClass)) {
@@ -1011,7 +998,8 @@ public class OktaConnector implements Connector, PoolableConnector,
                     f -> appApi.listApplications(null, options.getPagedResultsCookie(), null, null,
                             options.getPageSize(), f, null, null),
                     f -> appApi.listApplications(null, null, null, null, null, f, null, null),
-                    "/api/v1/apps", new TypeReference<List<Application>>() { },
+                    "/api/v1/apps", new TypeReference<List<Application>>() {
+            },
                     o -> fromApplication(o, attributesToGet),
                     o -> fromApplication(o, attributesToGet));
         } else if (ObjectClass.GROUP.equals(objectClass)) {
@@ -1025,7 +1013,8 @@ public class OktaConnector implements Connector, PoolableConnector,
                     f -> groupApi.listGroups(null, f, options.getPagedResultsCookie(), null, options.getPageSize(),
                             null, null, null),
                     f -> groupApi.listGroups(null, f, null, null, null, null, null, null),
-                    "/api/v1/groups", new TypeReference<List<Group>>() { },
+                    "/api/v1/groups", new TypeReference<List<Group>>() {
+            },
                     o -> fromGroup(o, attributesToGet),
                     o -> fromGroup(o, attributesToGet));
         } else {
@@ -1067,7 +1056,7 @@ public class OktaConnector implements Connector, PoolableConnector,
         }
 
         List<LogEvent> events = systemLogApi.listLogEvents(null, null, null, filter, null, 1, "DESCENDING", Map.of());
-        return CollectionUtil.isEmpty(events) ? 0L : events.get(0).getPublished().toInstant().toEpochMilli();
+        return CollectionUtil.isEmpty(events) ? 0L : events.getFirst().getPublished().toInstant().toEpochMilli();
     }
 
     private List<LogEvent> getEvents(final ObjectClass objectClass, final OffsetDateTime since) {
