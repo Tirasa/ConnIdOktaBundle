@@ -173,32 +173,22 @@
         </plugin>
 
         <plugin>
-          <groupId>io.swagger.codegen.v3</groupId>
-          <artifactId>swagger-codegen-maven-plugin</artifactId>
-          <version>3.0.86</version>
-        </plugin>
-
-        <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-checkstyle-plugin</artifactId>
-          <version>3.6.0</version>
           <configuration>
-            <configLocation>${rootpom.basedir}/src/main/resources/checkstyle.xml</configLocation>
+            <configLocation>https://raw.githubusercontent.com/Tirasa/ConnId/master/java/src/main/resources/checkstyle.xml</configLocation>
             <sourceDirectories>
               <sourceDirectory>${project.build.sourceDirectory}</sourceDirectory>
               <sourceDirectory>${project.build.testSourceDirectory}</sourceDirectory>
             </sourceDirectories>
             <skip>${skipTests}</skip>
           </configuration>
-          <executions>
-            <execution>
-              <id>checkstyle-check</id>
-              <phase>verify</phase>
-              <goals>
-                <goal>check</goal>
-              </goals>
-            </execution>
-          </executions>
+        </plugin>
+
+        <plugin>
+          <groupId>io.swagger.codegen.v3</groupId>
+          <artifactId>swagger-codegen-maven-plugin</artifactId>
+          <version>3.0.86</version>
         </plugin>
 
         <plugin>
